@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 
 const stage = document.getElementById('stage');
+const soundToggle = document.getElementById('soundToggle');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let seed = 20261225;
 function random() {
@@ -254,7 +255,90 @@ let dragging = false;
 let startX = 0;
 let lastX = 0;
 let replayAt = performance.now();
+
+// A small, self-contained bell arrangement plays after a user tap. Mobile
+// browsers require that gesture before an AudioContext can make sound.
+const melody = [
+  [76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2],
+  [76, 1], [79, 1], [72, 1], [74, 1], [76, 4],
+  [77, 1], [77, 1], [77, 1], [77, 1], [77, 1], [76, 1],
+  [76, 1], [76, 1], [76, 1], [74, 1], [74, 1],
+  [76, 1], [74, 2], [79, 2], [0, 2]
+];
+let audioContext;
+let masterGain;
+let audioTimer;
+let nextNoteTime = 0;
+let noteIndex = 0;
+let soundOn = false;
+let audioStarting = false;
+
+function playBell(midi, at, length) {
+  const frequency = 440 * 2 ** ((midi - 69) / 12);
+  for (const [multiple, volume] of [[1, 0.18], [2.01, 0.045]]) {
+    const oscillator = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(frequency * multiple, at);
+    envelope.gain.setValueAtTime(0.0001, at);
+    envelope.gain.exponentialRampToValueAtTime(volume, at + 0.012);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    oscillator.connect(envelope).connect(masterGain);
+    oscillator.start(at);
+    oscillator.stop(at + length + 0.02);
+  }
+}
+
+function scheduleMelody() {
+  while (nextNoteTime < audioContext.currentTime + 0.4) {
+    const [midi, beats] = melody[noteIndex];
+    if (midi) playBell(midi, nextNoteTime, Math.min(beats * 0.38, 1.2));
+    nextNoteTime += beats * 0.42;
+    noteIndex = (noteIndex + 1) % melody.length;
+  }
+}
+
+async function enableSound() {
+  if (soundOn || audioStarting) return;
+  audioStarting = true;
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) throw new Error('Web Audio unavailable');
+    if (!audioContext) {
+      audioContext = new AudioContextClass();
+      masterGain = audioContext.createGain();
+      masterGain.gain.value = 0.22;
+      masterGain.connect(audioContext.destination);
+    }
+    await audioContext.resume();
+    nextNoteTime = audioContext.currentTime + 0.05;
+    noteIndex = 0;
+    soundOn = true;
+    scheduleMelody();
+    audioTimer = setInterval(scheduleMelody, 150);
+    soundToggle.textContent = '♪ 关闭音效';
+    soundToggle.setAttribute('aria-label', '关闭音效');
+    soundToggle.setAttribute('aria-pressed', 'true');
+  } catch {
+    soundToggle.textContent = '此设备无法播放音效';
+  } finally {
+    audioStarting = false;
+  }
+}
+
+function disableSound() {
+  soundOn = false;
+  clearInterval(audioTimer);
+  audioContext?.suspend();
+  soundToggle.textContent = '♪ 开启音效';
+  soundToggle.setAttribute('aria-label', '开启音效');
+  soundToggle.setAttribute('aria-pressed', 'false');
+}
+
+soundToggle.setAttribute('aria-pressed', 'false');
+soundToggle.addEventListener('click', () => soundOn ? disableSound() : enableSound());
 stage.addEventListener('pointerdown', event => {
+  if (!soundOn) enableSound();
   dragging = true;
   startX = lastX = event.clientX;
   stage.setPointerCapture(event.pointerId);
@@ -271,11 +355,16 @@ stage.addEventListener('pointerup', event => {
 stage.addEventListener('pointercancel', () => { dragging = false; });
 
 function resize() {
-  const width = stage.clientWidth, height = stage.clientHeight;
+  const width = Math.max(1, stage.clientWidth);
+  const height = Math.max(1, stage.clientHeight);
   camera.aspect = width / height;
-  const mobile = camera.aspect < 0.7;
-  camera.position.set(0, mobile ? 0.72 : 0.80, mobile ? 14.4 : 12.5);
-  camera.lookAt(0, mobile ? 0.28 : 0.78, 0);
+  const mobile = matchMedia('(max-width: 600px)').matches;
+  const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const widthFit = 2.55 / (tanHalfFov * camera.aspect);
+  const distance = mobile ? Math.max(12.5, widthFit) : 12.5;
+  const centerY = mobile ? -0.3 : 0.78;
+  camera.position.set(0, centerY, distance);
+  camera.lookAt(0, centerY, 0);
   camera.updateProjectionMatrix();
   renderer.setSize(width, height, false);
 }
