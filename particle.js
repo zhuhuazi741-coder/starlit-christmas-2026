@@ -88,6 +88,18 @@ for (let i = 0; i < 1550; i++) {
     t * 0.32 + between(0.015, 0.08));
 }
 
+// Larger bulbs make the winding light strand readable on a phone screen.
+const garlandPalette = [0xffe7ab, 0x9bd9f0, 0xf08d98, 0xfff4d6];
+for (let i = 0; i < 145; i++) {
+  const t = (i + 0.5) / 145;
+  const angle = t * Math.PI * 9.3;
+  const radius = baseRadius * Math.pow(1 - t, 0.94) * 1.07;
+  addParticle(Math.cos(angle) * radius, bottom + t * height,
+    Math.sin(angle) * radius,
+    garlandPalette[i % garlandPalette.length], between(7.0, 10.5),
+    t * 0.32 + 0.06);
+}
+
 // A few colored ornaments add contrast to the champagne-colored tree.
 const ornamentPalette = [0xf8f0d8, 0xe7b965, 0x8bc5df, 0xc85c62];
 for (let i = 0; i < 120; i++) {
@@ -128,6 +140,42 @@ for (let i = 0; i < 420; i++) {
     Math.sin(angle) * r, random() < 0.7 ? 0xe3c78c : 0x8cb8b9,
     between(1.0, 2.8), between(0.02, 0.11));
 }
+
+// Particle-built presents gather beneath the tree with the rest of the scene.
+function addPresent(cx, cy, cz, width, boxHeight, depth, color) {
+  for (let i = 0; i < 430; i++) {
+    const face = Math.floor(random() * 6);
+    const u = between(-0.5, 0.5), v = between(-0.5, 0.5);
+    const x = face < 2 ? cx + (face ? 0.5 : -0.5) * width : cx + u * width;
+    const y = face >= 2 && face < 4
+      ? cy + (face === 2 ? 0.5 : -0.5) * boxHeight
+      : cy + v * boxHeight;
+    const z = face >= 4 ? cz + (face === 4 ? 0.5 : -0.5) * depth
+      : cz + (face < 2 ? u : v) * depth;
+    addParticle(x, y, z, random() < 0.17 ? 0xffe1ab : color,
+      between(2.8, 5.2), between(0.16, 0.39));
+  }
+  for (let i = 0; i < 240; i++) {
+    const stripe = i % 4;
+    let x = cx, y = cy + boxHeight * 0.51, z = cz;
+    if (stripe === 0) x += between(-0.5, 0.5) * width;
+    if (stripe === 1) z += between(-0.5, 0.5) * depth;
+    if (stripe === 2) { y = cy + between(-0.5, 0.5) * boxHeight; z += depth * 0.51; }
+    if (stripe === 3) { y = cy + between(-0.5, 0.5) * boxHeight; x += width * 0.51; }
+    addParticle(x, y, z, 0xffe6aa, between(3.6, 6.3), between(0.17, 0.4));
+  }
+  for (let i = 0; i < 100; i++) {
+    const angle = i / 100 * Math.PI * 2;
+    const side = i % 2 ? 1 : -1;
+    addParticle(cx + side * (0.12 + 0.11 * Math.cos(angle)),
+      cy + boxHeight * 0.53 + 0.10 * Math.sin(angle),
+      cz + 0.06 * Math.sin(angle), 0xffecbd,
+      between(3.2, 5.6), between(0.18, 0.42));
+  }
+}
+addPresent(-1.43, -2.75, 1.05, 0.78, 0.62, 0.66, 0xd46d80);
+addPresent(1.34, -2.72, 1.02, 0.72, 0.68, 0.65, 0x84b9d5);
+addPresent(0.17, -2.94, 1.62, 0.58, 0.42, 0.50, 0xd7b174);
 
 const geometry = new THREE.BufferGeometry();
 geometry.setAttribute('position', new THREE.Float32BufferAttribute(target, 3));
@@ -231,8 +279,48 @@ starSprite.position.set(0, top + 0.30, 0);
 starSprite.scale.set(.92, .92, 1);
 tree.add(starSprite);
 
+function baubleTexture(color) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  const glow = ctx.createRadialGradient(48, 48, 2, 48, 48, 46);
+  glow.addColorStop(0, '#fff9e7');
+  glow.addColorStop(0.16, color);
+  glow.addColorStop(0.29, color);
+  glow.addColorStop(0.38, 'rgba(255,255,255,.23)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 96, 96);
+  ctx.fillStyle = 'rgba(255,255,255,.78)';
+  ctx.beginPath();
+  ctx.arc(42, 39, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+const baubleMaterials = ['#f2a4aa', '#9bd8ec', '#f9db8d', '#efe9ff'].map(color =>
+  new THREE.SpriteMaterial({ map: baubleTexture(color), transparent: true,
+    opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
+);
+const baubles = [];
+for (let i = 0; i < 72; i++) {
+  const t = 0.10 + 0.79 * (i + 0.5) / 72;
+  const angle = i * 2.39996 + between(-0.35, 0.35);
+  const radius = baseRadius * Math.pow(1 - t, 0.94) * 1.12;
+  const sprite = new THREE.Sprite(baubleMaterials[i % baubleMaterials.length]);
+  sprite.position.set(Math.cos(angle) * radius, bottom + t * height,
+    Math.sin(angle) * radius);
+  const size = between(0.18, 0.28);
+  sprite.scale.set(size, size, 1);
+  sprite.userData.size = size;
+  sprite.userData.phase = between(0, Math.PI * 2);
+  tree.add(sprite);
+  baubles.push(sprite);
+}
+
 // Sparse falling particles behind the main tree give the scene spatial depth.
-const snowCount = 240;
+const snowCount = 420;
 const snowData = new Float32Array(snowCount * 3);
 const speeds = new Float32Array(snowCount);
 for (let i = 0; i < snowCount; i++) {
@@ -247,7 +335,7 @@ scene.add(new THREE.Points(
   snowGeometry,
   new THREE.PointsMaterial({
     color: 0xe2eee8, size: 0.032, transparent: true,
-    opacity: 0.55, depthWrite: false, sizeAttenuation: true
+    opacity: 0.68, depthWrite: false, sizeAttenuation: true
   })
 ));
 
@@ -256,8 +344,8 @@ let startX = 0;
 let lastX = 0;
 let replayAt = performance.now();
 
-// A small, self-contained bell arrangement plays after a user tap. Mobile
-// browsers require that gesture before an AudioContext can make sound.
+// A small, self-contained bell arrangement tries to start on page load. Most
+// mobile browsers require a touch before an AudioContext can make sound.
 const melody = [
   [76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2],
   [76, 1], [79, 1], [72, 1], [74, 1], [76, 4],
@@ -271,7 +359,6 @@ let audioTimer;
 let nextNoteTime = 0;
 let noteIndex = 0;
 let soundOn = false;
-let audioStarting = false;
 
 function playBell(midi, at, length) {
   const frequency = 440 * 2 ** ((midi - 69) / 12);
@@ -298,9 +385,8 @@ function scheduleMelody() {
   }
 }
 
-async function enableSound() {
-  if (soundOn || audioStarting) return;
-  audioStarting = true;
+async function enableSound(autoplay = false) {
+  if (soundOn) return;
   try {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) throw new Error('Web Audio unavailable');
@@ -310,19 +396,27 @@ async function enableSound() {
       masterGain.gain.value = 0.22;
       masterGain.connect(audioContext.destination);
     }
-    await audioContext.resume();
+    const resume = audioContext.resume();
+    if (autoplay) {
+      await Promise.race([resume, new Promise(resolve => setTimeout(resolve, 700))]);
+    } else {
+      await resume;
+    }
+    if (soundOn) return;
+    if (audioContext.state !== 'running') {
+      soundToggle.textContent = '♪ 轻触开启音乐';
+      return;
+    }
     nextNoteTime = audioContext.currentTime + 0.05;
     noteIndex = 0;
     soundOn = true;
     scheduleMelody();
     audioTimer = setInterval(scheduleMelody, 150);
-    soundToggle.textContent = '♪ 关闭音效';
-    soundToggle.setAttribute('aria-label', '关闭音效');
+    soundToggle.textContent = '♪ 关闭音乐';
+    soundToggle.setAttribute('aria-label', '关闭音乐');
     soundToggle.setAttribute('aria-pressed', 'true');
   } catch {
-    soundToggle.textContent = '此设备无法播放音效';
-  } finally {
-    audioStarting = false;
+    soundToggle.textContent = '♪ 轻触开启音乐';
   }
 }
 
@@ -330,15 +424,17 @@ function disableSound() {
   soundOn = false;
   clearInterval(audioTimer);
   audioContext?.suspend();
-  soundToggle.textContent = '♪ 开启音效';
-  soundToggle.setAttribute('aria-label', '开启音效');
+  soundToggle.textContent = '♪ 开启音乐';
+  soundToggle.setAttribute('aria-label', '开启音乐');
   soundToggle.setAttribute('aria-pressed', 'false');
 }
 
 soundToggle.setAttribute('aria-pressed', 'false');
 soundToggle.addEventListener('click', () => soundOn ? disableSound() : enableSound());
+document.querySelector('main').addEventListener('pointerdown', event => {
+  if (!soundOn && event.target !== soundToggle) enableSound();
+});
 stage.addEventListener('pointerdown', event => {
-  if (!soundOn) enableSound();
   dragging = true;
   startX = lastX = event.clientX;
   stage.setPointerCapture(event.pointerId);
@@ -361,7 +457,7 @@ function resize() {
   const mobile = matchMedia('(max-width: 600px)').matches;
   const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const widthFit = 2.55 / (tanHalfFov * camera.aspect);
-  const distance = mobile ? Math.max(12.5, widthFit) : 12.5;
+  const distance = mobile ? Math.max(12.5, widthFit) : 16.5;
   const centerY = mobile ? -0.3 : 0.78;
   camera.position.set(0, centerY, distance);
   camera.lookAt(0, centerY, 0);
@@ -381,6 +477,14 @@ function animate() {
   uniforms.uProgress.value = reducedMotion ? 1 : Math.min(1, (performance.now() - replayAt) / 3600);
   starSprite.material.opacity = Math.max(0, (uniforms.uProgress.value - .55) / .45)
     * (.78 + .18 * Math.sin(elapsed * 2.1));
+  const baubleFade = Math.max(0, (uniforms.uProgress.value - .58) / .42);
+  for (let i = 0; i < baubleMaterials.length; i++) {
+    baubleMaterials[i].opacity = baubleFade * (.76 + .10 * Math.sin(elapsed * 1.8 + i));
+  }
+  for (const bauble of baubles) {
+    const size = bauble.userData.size * (1 + .12 * Math.sin(elapsed * 2.3 + bauble.userData.phase));
+    bauble.scale.set(size, size, 1);
+  }
   for (let i = 0; i < snowCount; i++) {
     snowData[i * 3 + 1] -= delta * speeds[i];
     if (snowData[i * 3 + 1] < -4.5) snowData[i * 3 + 1] = 5.0;
@@ -389,3 +493,4 @@ function animate() {
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(animate);
+enableSound(true);
