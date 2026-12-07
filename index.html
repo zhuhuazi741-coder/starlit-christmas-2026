@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070e20">
+  <title>星光圣诞夜</title>
+  <meta name="description" content="粒子汇聚成圣诞树，随后持续旋转与闪耀。">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; }
+    body { overflow: hidden; background: #070e20; }
+    main {
+      position: relative;
+      width: 100%;
+      height: 100svh;
+      min-height: 470px;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 42% 43% at 50% 58%, rgba(63, 48, 113, .32), transparent 88%),
+        radial-gradient(ellipse 80% 90% at 50% 60%, #172344 0%, #0b1830 50%, #070e20 100%);
+    }
+    main::after {
+      content: "";
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      box-shadow: inset 0 0 130px 20px rgba(0, 5, 12, .58);
+    }
+    #stage {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    h1 {
+      position: absolute;
+      z-index: 2;
+      top: clamp(38px, 7vh, 78px);
+      left: 12px;
+      right: 12px;
+      margin: 0;
+      color: #fff0d0;
+      font-family: "STSong", "SimSun", "Songti SC", "Noto Serif CJK SC", serif;
+      font-size: clamp(36px, 5.4vw, 69px);
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: .23em;
+      text-indent: .23em;
+      text-align: center;
+      text-shadow: 0 0 27px rgba(250, 207, 117, .42), 0 2px 12px #081717;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    @media (max-width: 600px) {
+      h1 {
+        top: clamp(53px, 8.1vh, 82px);
+        font-size: clamp(33px, 9.2vw, 47px);
+        letter-spacing: .14em;
+        text-indent: .14em;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main aria-label="会汇聚成形、持续旋转的三维粒子圣诞树">
+    <div id="stage" aria-hidden="true"></div>
+    <h1>圣诞节快乐</h1>
+  </main>
+  <script type="module" src="./particle.js"></script>
+</body>
+</html>
